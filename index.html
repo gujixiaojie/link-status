@@ -44,8 +44,10 @@
   }
 
   function card(s) {
-    var fault = s.uptime_day !== null && s.uptime_day !== undefined && s.uptime_day < 100;
-    var unknown = s.uptime_day === null || s.uptime_day === undefined;
+    var hasData = s.uptime_day !== null && s.uptime_day !== undefined;
+    var unknown = !hasData;
+    // 是否"此刻故障"以最近一次探测的 status 为准；没有 status 才退回当天可用率
+    var fault = hasData && (s.status ? s.status === "down" : s.uptime_day < 100);
     var border = unknown ? "#cbd5e0" : (fault ? "#e53e3e" : "#38a169");
     var slow = s.rt_overall !== null && s.rt_overall !== undefined && s.rt_overall > 2000;
     var rtColor = slow ? "#d69e2e" : "#4a5568";
@@ -69,8 +71,9 @@
     DATA = data;
     var ok = [], bad = [], unk = [];
     data.forEach(function (s) {
-      if (s.uptime_day === null || s.uptime_day === undefined) unk.push(s);
-      else if (s.uptime_day < 100) bad.push(s);
+      var hasData = s.uptime_day !== null && s.uptime_day !== undefined;
+      if (!hasData) unk.push(s);
+      else if (s.status ? s.status === "down" : s.uptime_day < 100) bad.push(s);
       else ok.push(s);
     });
     var byRt = function (a, b) {
@@ -111,15 +114,16 @@
       html += '<div class="empty">暂无正常站点</div>';
     }
 
-    // 活跃事件（故障）在下
-    if (bad.length) {
-      html += '<h2 class="sec bad-h">活跃事件（' + bad.length + ' 个站点故障）</h2>';
-      bad.forEach(function (s) { html += card(s); });
-    }
-
+    // 待初始化放在中间（它们既不是正常也不是故障）
     if (unk.length) {
       html += '<h2 class="sec unk-h">待初始化（' + unk.length + ' 个站点尚无探测数据）</h2>';
       unk.forEach(function (s) { html += card(s); });
+    }
+
+    // 活跃事件严格放在最下面
+    if (bad.length) {
+      html += '<h2 class="sec bad-h">活跃事件（' + bad.length + ' 个站点故障）</h2>';
+      bad.forEach(function (s) { html += card(s); });
     }
 
     html += '<footer class="ft">数据由 Upptime 自动探测生成 · 最近构建 <span id="builtAt"></span></footer>';
@@ -132,6 +136,7 @@
 
     function applyFilter() {
       var kw = q.value.trim().toLowerCase();
+      var filtering = !!kw || faultOnly.checked;
       var cards = document.querySelectorAll(".card");
       for (var i = 0; i < cards.length; i++) {
         var el = cards[i];
@@ -139,8 +144,19 @@
         var faultOk = !faultOnly.checked || el.getAttribute("data-fault") === "1";
         el.style.display = nameOk && faultOk ? "" : "none";
       }
-      var groups = document.querySelectorAll(".grp, .sec");
-      for (var j = 0; j < groups.length; j++) groups[j].style.display = kw || faultOnly.checked ? "none" : "";
+      // 过滤时收起"第 N 组"分组标签，但保留节标题，避免结果裸奔
+      var groups = document.querySelectorAll(".grp");
+      for (var j = 0; j < groups.length; j++) groups[j].style.display = filtering ? "none" : "";
+      // 某一节下面一张卡都不剩时，标题也一起隐藏
+      var secs = document.querySelectorAll(".sec");
+      for (var k = 0; k < secs.length; k++) {
+        var sec = secs[k], hasVisible = false, n = sec.nextElementSibling;
+        while (n && !(n.classList && n.classList.contains("sec"))) {
+          if (n.classList && n.classList.contains("card") && n.style.display !== "none") { hasVisible = true; break; }
+          n = n.nextElementSibling;
+        }
+        sec.style.display = hasVisible ? "" : "none";
+      }
     }
 
     q.addEventListener("input", applyFilter);
