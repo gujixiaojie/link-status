@@ -56,7 +56,16 @@ jobs:
           git add -A
           if git diff --cached --quiet; then
             echo "没有变化，跳过提交"
-          else
-            git commit -m "chore: rebuild custom status page"
-            git push origin HEAD:gh-pages
+            exit 0
           fi
+          git commit -m "chore: rebuild custom status page"
+          for i in 1 2 3; do
+            if git pull --rebase --autostash origin gh-pages && git push origin HEAD:gh-pages; then
+              echo "推送成功"
+              exit 0
+            fi
+            echo "第 $i 次推送失败，重试…"
+            sleep 10
+          done
+          echo "推送失败，放弃本次构建"
+          exit 1
