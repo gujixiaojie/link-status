@@ -98,13 +98,15 @@ def build_data(repo_root):
 
     rows = []
     for name, url in sites:
+        # 配置名里为避开 Upptime slug 撞名而加了 ASCII 前缀（"mgtv · 芒果TV"），展示时去掉
+        display = name.split("·")[-1].strip() if "·" in name else name
         # 真实数据目录可能是 slug 后的名字，先按 URL 反查，再退回原名
         slot = slug_map.get(norm_url(url), name)
         if not os.path.isdir(os.path.join(api_dir, slot)):
             slot = name
         rows.append(
             {
-                "name": name,
+                "name": display,
                 "url": url,
                 "uptime_day": read_shield(api_dir, slot, "uptime-day.json"),
                 "uptime_overall": read_shield(api_dir, slot, "uptime.json"),
