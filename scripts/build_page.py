@@ -62,7 +62,7 @@ def norm_url(u):
 
 def load_url_slug_map(repo_root):
     """Upptime 会把站点名 slug 化后作为目录名（如「12光影」→「12」、「AcFun」→「ac-fun」），
-    目录名与配置里的中文名对不上。用 history/*.yml 里的 url 反查真实目录名。"""
+    目录名与配置里的中文名对不上。用 history/*.yml 里的 url 反查真实目录名与实时状态。"""
     mapping = {}
     hdir = os.path.join(repo_root, "history")
     if not os.path.isdir(hdir):
@@ -75,9 +75,23 @@ def load_url_slug_map(repo_root):
         except Exception:
             continue
         mu = re.search(r"^url:\s*(\S+)", txt, re.M)
+        ms = re.search(r"^status:\s*(\S+)", txt, re.M)
         if mu:
-            mapping[norm_url(mu.group(1))] = fn[:-4]
+            mapping[norm_url(mu.group(1))] = {
+                "dir": fn[:-4],
+                "status": ms.group(1).strip() if ms else None,
+            }
     return mapping
+
+
+def read_status(history_file_path):
+    """history/<站点名>.yml 里的 status 字段：up / down，代表最近一次探测结果"""
+    try:
+        txt = open(history_file_path, encoding="utf-8").read()
+    except Exception:
+        return None
+    ms = re.search(r"^status:\s*(\S+)", txt, re.M)
+    return ms.group(1).strip() if ms else None
 
 
 def read_shield(api_dir, site, filename):
@@ -101,13 +115,19 @@ def build_data(repo_root):
         # 配置名里为避开 Upptime slug 撞名而加了 ASCII 前缀（"mgtv · 芒果TV"），展示时去掉
         display = name.split("·")[-1].strip() if "·" in name else name
         # 真实数据目录可能是 slug 后的名字，先按 URL 反查，再退回原名
-        slot = slug_map.get(norm_url(url), name)
+        info = slug_map.get(norm_url(url))
+        slot = info["dir"] if info else name
         if not os.path.isdir(os.path.join(api_dir, slot)):
             slot = name
+        # 以 history 里的 status 判定"此刻是否故障"，避免仅因当天有过短暂失败就误标故障
+        status = info["status"] if info else None
+        if status is None:
+            status = read_status(os.path.join(repo_root, "history", f"{slot}.yml"))
         rows.append(
             {
                 "name": display,
                 "url": url,
+                "status": status,
                 "uptime_day": read_shield(api_dir, slot, "uptime-day.json"),
                 "uptime_overall": read_shield(api_dir, slot, "uptime.json"),
                 "rt_day": read_shield(api_dir, slot, "response-time-day.json"),
@@ -163,8 +183,10 @@ HTML_TEMPLATE = """<!DOCTYPE html>
   }
 
   function card(s) {
-    var fault = s.uptime_day !== null && s.uptime_day !== undefined && s.uptime_day < 100;
-    var unknown = s.uptime_day === null || s.uptime_day === undefined;
+    var hasData = s.uptime_day !== null && s.uptime_day !== undefined;
+    var unknown = !hasData;
+    // 是否"此刻故障"以最近一次探测的 status 为准；没有 status 才退回当天可用率
+    var fault = hasData && (s.status ? s.status === "down" : s.uptime_day < 100);
     var border = unknown ? "#cbd5e0" : (fault ? "#e53e3e" : "#38a169");
     var slow = s.rt_overall !== null && s.rt_overall !== undefined && s.rt_overall > 2000;
     var rtColor = slow ? "#d69e2e" : "#4a5568";
@@ -188,8 +210,9 @@ HTML_TEMPLATE = """<!DOCTYPE html>
     DATA = data;
     var ok = [], bad = [], unk = [];
     data.forEach(function (s) {
-      if (s.uptime_day === null || s.uptime_day === undefined) unk.push(s);
-      else if (s.uptime_day < 100) bad.push(s);
+      var hasData = s.uptime_day !== null && s.uptime_day !== undefined;
+      if (!hasData) unk.push(s);
+      else if (s.status ? s.status === "down" : s.uptime_day < 100) bad.push(s);
       else ok.push(s);
     });
     var byRt = function (a, b) {
@@ -230,15 +253,16 @@ HTML_TEMPLATE = """<!DOCTYPE html>
       html += '<div class="empty">暂无正常站点</div>';
     }
 
-    // 活跃事件（故障）在下
-    if (bad.length) {
-      html += '<h2 class="sec bad-h">活跃事件（' + bad.length + ' 个站点故障）</h2>';
-      bad.forEach(function (s) { html += card(s); });
-    }
-
+    // 待初始化放在中间（它们既不是正常也不是故障）
     if (unk.length) {
       html += '<h2 class="sec unk-h">待初始化（' + unk.length + ' 个站点尚无探测数据）</h2>';
       unk.forEach(function (s) { html += card(s); });
+    }
+
+    // 活跃事件严格放在最下面
+    if (bad.length) {
+      html += '<h2 class="sec bad-h">活跃事件（' + bad.length + ' 个站点故障）</h2>';
+      bad.forEach(function (s) { html += card(s); });
     }
 
     html += '<footer class="ft">数据由 Upptime 自动探测生成 · 最近构建 <span id="builtAt"></span></footer>';
@@ -251,6 +275,7 @@ HTML_TEMPLATE = """<!DOCTYPE html>
 
     function applyFilter() {
       var kw = q.value.trim().toLowerCase();
+      var filtering = !!kw || faultOnly.checked;
       var cards = document.querySelectorAll(".card");
       for (var i = 0; i < cards.length; i++) {
         var el = cards[i];
@@ -258,8 +283,19 @@ HTML_TEMPLATE = """<!DOCTYPE html>
         var faultOk = !faultOnly.checked || el.getAttribute("data-fault") === "1";
         el.style.display = nameOk && faultOk ? "" : "none";
       }
-      var groups = document.querySelectorAll(".grp, .sec");
-      for (var j = 0; j < groups.length; j++) groups[j].style.display = kw || faultOnly.checked ? "none" : "";
+      // 过滤时收起"第 N 组"分组标签，但保留节标题，避免结果裸奔
+      var groups = document.querySelectorAll(".grp");
+      for (var j = 0; j < groups.length; j++) groups[j].style.display = filtering ? "none" : "";
+      // 某一节下面一张卡都不剩时，标题也一起隐藏
+      var secs = document.querySelectorAll(".sec");
+      for (var k = 0; k < secs.length; k++) {
+        var sec = secs[k], hasVisible = false, n = sec.nextElementSibling;
+        while (n && !(n.classList && n.classList.contains("sec"))) {
+          if (n.classList && n.classList.contains("card") && n.style.display !== "none") { hasVisible = true; break; }
+          n = n.nextElementSibling;
+        }
+        sec.style.display = hasVisible ? "" : "none";
+      }
     }
 
     q.addEventListener("input", applyFilter);
@@ -449,7 +485,9 @@ def main():
             print(f"已移除旧文件 {stale}")
 
     ready = sum(1 for r in rows if r["uptime_day"] is not None)
-    down = sum(1 for r in rows if r["uptime_day"] is not None and r["uptime_day"] < 100)
+    down = sum(1 for r in rows
+               if r["uptime_day"] is not None
+               and (r["status"] == "down" if r["status"] else r["uptime_day"] < 100))
     print(f"站点 {len(rows)} 个｜有探测数据 {ready}｜故障 {down}｜输出 {out_dir}/api-data.json + index.html")
 
 
