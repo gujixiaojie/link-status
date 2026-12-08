@@ -52,6 +52,34 @@ def shield_value(raw):
     return int(m.group(0)) if m else None
 
 
+def norm_url(u):
+    """URL 归一化，用于跨目录匹配（忽略协议、www、大小写、末尾斜杠）"""
+    u = u.strip().lower().rstrip("/")
+    u = re.sub(r"^https?://", "", u)
+    u = re.sub(r"^www\.", "", u)
+    return u
+
+
+def load_url_slug_map(repo_root):
+    """Upptime 会把站点名 slug 化后作为目录名（如「12光影」→「12」、「AcFun」→「ac-fun」），
+    目录名与配置里的中文名对不上。用 history/*.yml 里的 url 反查真实目录名。"""
+    mapping = {}
+    hdir = os.path.join(repo_root, "history")
+    if not os.path.isdir(hdir):
+        return mapping
+    for fn in os.listdir(hdir):
+        if not fn.endswith(".yml"):
+            continue
+        try:
+            txt = open(os.path.join(hdir, fn), encoding="utf-8").read()
+        except Exception:
+            continue
+        mu = re.search(r"^url:\s*(\S+)", txt, re.M)
+        if mu:
+            mapping[norm_url(mu.group(1))] = fn[:-4]
+    return mapping
+
+
 def read_shield(api_dir, site, filename):
     path = os.path.join(api_dir, site, filename)
     if not os.path.isfile(path):
@@ -66,17 +94,22 @@ def build_data(repo_root):
     api_dir = os.path.join(repo_root, "api")
     yml = open(os.path.join(repo_root, ".upptimerc.yml"), encoding="utf-8").read()
     sites = parse_yaml_sites(yml)
+    slug_map = load_url_slug_map(repo_root)
 
     rows = []
     for name, url in sites:
+        # 真实数据目录可能是 slug 后的名字，先按 URL 反查，再退回原名
+        slot = slug_map.get(norm_url(url), name)
+        if not os.path.isdir(os.path.join(api_dir, slot)):
+            slot = name
         rows.append(
             {
                 "name": name,
                 "url": url,
-                "uptime_day": read_shield(api_dir, name, "uptime-day.json"),
-                "uptime_overall": read_shield(api_dir, name, "uptime.json"),
-                "rt_day": read_shield(api_dir, name, "response-time-day.json"),
-                "rt_overall": read_shield(api_dir, name, "response-time.json"),
+                "uptime_day": read_shield(api_dir, slot, "uptime-day.json"),
+                "uptime_overall": read_shield(api_dir, slot, "uptime.json"),
+                "rt_day": read_shield(api_dir, slot, "response-time-day.json"),
+                "rt_overall": read_shield(api_dir, slot, "response-time.json"),
             }
         )
     return rows
