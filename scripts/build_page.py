@@ -91,6 +91,20 @@ HTML_TEMPLATE = """<!DOCTYPE html>
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>%F0%9F%93%A1</text></svg>">
 <script>
 (function () {
+  // 清理旧版 Upptime/Sapper 遗留的 Service Worker 与缓存，否则会一直吃旧页面
+  try {
+    if ("serviceWorker" in navigator) {
+      navigator.serviceWorker.getRegistrations().then(function (rs) {
+        rs.forEach(function (r) { r.unregister(); });
+      });
+    }
+    if (window.caches) {
+      caches.keys().then(function (ks) {
+        ks.forEach(function (k) { caches.delete(k); });
+      });
+    }
+  } catch (e) {}
+
   var GOOD_HASHES = __HASHES__;
   var SALT_B64 = "__SALT__";
   var DATA_URL = "./api-data.json";
@@ -391,6 +405,13 @@ def main():
 
     with open(os.path.join(out_dir, "index.html"), "w", encoding="utf-8") as f:
         f.write(build_html(rows))
+
+    # 清理 Upptime 旧 Sapper 产物，避免残留 Service Worker / 旧 SPA 干扰
+    for stale in ("service-worker.js", "service-worker-index.html"):
+        p = os.path.join(out_dir, stale)
+        if os.path.isfile(p):
+            os.remove(p)
+            print(f"已移除旧文件 {stale}")
 
     ready = sum(1 for r in rows if r["uptime_day"] is not None)
     down = sum(1 for r in rows if r["uptime_day"] is not None and r["uptime_day"] < 100)
