@@ -132,8 +132,6 @@ sites:
     url: https://www.novipnoad.net
   - name: 樱花影院
     url: https://www.dcjyb.com
-  - name: 蘑菇影视
-    url: https://www.5o5k.com
   - name: 抖音
     url: https://www.douyin.com/vs
   - name: LIBVIO
@@ -144,8 +142,6 @@ sites:
     url: https://duoduozhuiju.com
   - name: 注视影视
     url: https://gaze.host
-  - name: 可可影视
-    url: https://www.kkys1.com
   - name: 看片狂人
     url: https://www.kpkuang.fun
   - name: 西瓜影院
@@ -188,28 +184,12 @@ sites:
     url: https://www.sotvla.cc
   - name: 厂长资源
     url: https://www.cz4k.com
-  - name: LIBVIO
-    url: https://www.libvio.io
-  - name: 西瓜影院
-    url: https://www.bzzdyy.com
-  - name: NO视频
-    url: https://www.novipnoad.uk
-  - name: 注视影视
-    url: https://gaze.red
   - name: 奈菲影视
     url: https://www.nfyingshi.com
-  - name: 大米星球
-    url: https://dmxq.fun
-  - name: HDmoli
-    url: https://www.hdmoli.com
   - name: 雪糕TV
     url: https://www.xgitv.com
   - name: News-Today
     url: https://vafvafnotif.com/static/wall.html
-  - name: 厂长资源
-    url: https://www.4kcz.com
-  - name: 努努影院
-    url: https://nnyy.in
   - name: 纪录天堂
     url: https://www.ummua.com
   - name: 我爱纪录片
@@ -238,8 +218,6 @@ sites:
     url: https://www.bilibili.com
   - name: 好看视频
     url: https://haokan.baidu.com
-  - name: 芒果TV
-    url: https://www.mgtv.com
   - name: 追剧吧
     url: https://www.zhuiju8.cc
   - name: xb1电影
@@ -270,8 +248,6 @@ sites:
     url: https://movie.seenav.cn
   - name: 粤漫之家
     url: https://www.ymvid.com
-  - name: 酷影聚
-    url: https://feikuju.com
   - name: 全民解析
     url: https://www.quanminjiexi.com
   - name: 追剧么
@@ -284,18 +260,12 @@ sites:
     url: https://tv.lxyy.club
   - name: PPnix
     url: https://www.ppnix.com/cn
-  - name: 可可影视
-    url: https://www.kkys14.com
   - name: ZIP0
     url: https://zip0.com
-  - name: 剧踪电影网
-    url: https://www.juzong01.me
   - name: 极速追剧
     url: https://jisuzhuiju.com
   - name: 片库
     url: https://4k01.pianku.online
-  - name: 66大片网
-    url: https://www.77dpw.vip
   - name: 嘀嗒影视
     url: https://www.didahd.xyz
   - name: 追影
@@ -306,8 +276,6 @@ sites:
     url: https://www.kxyy1.cc
   - name: 豆花电影网
     url: https://dhvideo.cc
-  - name: SA视频
-    url: https://www.lsjys11.com
   - name: 91毒舌电影
     url: https://www.duse0.com
   - name: Auete影视网
@@ -318,8 +286,6 @@ sites:
     url: https://laifu8.com
   - name: 奈飞工厂
     url: https://www.netflixgc.com
-  - name: 茶杯虎
-    url: https://www.725998.com/
   - name: 密码993xyz影视
     url: https://123993.xyz/
   - name: 酷云影院
@@ -330,8 +296,6 @@ sites:
     url: https://www.ikanju.cc/
   - name: 爱看机器人
     url: https://www.ikanbot.com/
-  - name: 茶杯狐
-    url: https://cupfox.app/
 
 status-website:
   baseUrl: /link-status
