@@ -7,6 +7,20 @@
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>%F0%9F%93%A1</text></svg>">
 <script>
 (function () {
+  // 清理旧版 Upptime/Sapper 遗留的 Service Worker 与缓存，否则会一直吃旧页面
+  try {
+    if ("serviceWorker" in navigator) {
+      navigator.serviceWorker.getRegistrations().then(function (rs) {
+        rs.forEach(function (r) { r.unregister(); });
+      });
+    }
+    if (window.caches) {
+      caches.keys().then(function (ks) {
+        ks.forEach(function (k) { caches.delete(k); });
+      });
+    }
+  } catch (e) {}
+
   var GOOD_HASHES = ["T66hslhYzr0ySI32ygw9zzDk1V5Y3/jSdSrcKCNE1q8=", "Dncpm015G5xYUr04cvus2jfONNNmMv2f8w1jodEgYu4="];
   var SALT_B64 = "x/cY1/bAkKKTJaOXTChMmQ==";
   var DATA_URL = "./api-data.json";
