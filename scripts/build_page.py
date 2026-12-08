@@ -12,6 +12,7 @@ import json
 import os
 import re
 import sys
+from datetime import datetime, timedelta, timezone
 
 SALT_B64 = "x/cY1/bAkKKTJaOXTChMmQ=="
 GOOD_HASHES = [
@@ -134,7 +135,7 @@ HTML_TEMPLATE = """<!DOCTYPE html>
       '</div>';
   }
 
-  function render(data) {
+  function render(data, builtAt) {
     DATA = data;
     var ok = [], bad = [], unk = [];
     data.forEach(function (s) {
@@ -194,7 +195,7 @@ HTML_TEMPLATE = """<!DOCTYPE html>
     html += '<footer class="ft">数据由 Upptime 自动探测生成 · 最近构建 <span id="builtAt"></span></footer>';
 
     document.getElementById("app").innerHTML = html;
-    if (data.__builtAt) document.getElementById("builtAt").textContent = data.__builtAt;
+    if (builtAt) document.getElementById("builtAt").textContent = builtAt;
 
     var q = document.getElementById("q");
     var faultOnly = document.getElementById("faultOnly");
@@ -230,9 +231,10 @@ HTML_TEMPLATE = """<!DOCTYPE html>
         if (!r.ok) throw new Error("HTTP " + r.status);
         return r.json();
       })
-      .then(function (data) {
-        if (!Array.isArray(data) || !data.length) throw new Error("数据为空");
-        render(data);
+      .then(function (payload) {
+        var sites = payload && payload.sites ? payload.sites : payload;
+        if (!Array.isArray(sites) || !sites.length) throw new Error("数据为空");
+        render(sites, payload && payload.generatedAt);
       })
       .catch(function (err) {
         document.getElementById("app").innerHTML =
@@ -377,8 +379,15 @@ def main():
 
     os.makedirs(out_dir, exist_ok=True)
 
+    gen_at = datetime.now(timezone(timedelta(hours=8))).strftime("%Y-%m-%d %H:%M (北京时间)")
+
     with open(os.path.join(out_dir, "api-data.json"), "w", encoding="utf-8") as f:
-        json.dump(rows, f, ensure_ascii=False, separators=(",", ":"))
+        json.dump(
+            {"generatedAt": gen_at, "sites": rows},
+            f,
+            ensure_ascii=False,
+            separators=(",", ":"),
+        )
 
     with open(os.path.join(out_dir, "index.html"), "w", encoding="utf-8") as f:
         f.write(build_html(rows))
