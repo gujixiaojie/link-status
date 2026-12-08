@@ -51,7 +51,7 @@
       '</div>';
   }
 
-  function render(data) {
+  function render(data, builtAt) {
     DATA = data;
     var ok = [], bad = [], unk = [];
     data.forEach(function (s) {
@@ -111,7 +111,7 @@
     html += '<footer class="ft">数据由 Upptime 自动探测生成 · 最近构建 <span id="builtAt"></span></footer>';
 
     document.getElementById("app").innerHTML = html;
-    if (data.__builtAt) document.getElementById("builtAt").textContent = data.__builtAt;
+    if (builtAt) document.getElementById("builtAt").textContent = builtAt;
 
     var q = document.getElementById("q");
     var faultOnly = document.getElementById("faultOnly");
@@ -147,9 +147,10 @@
         if (!r.ok) throw new Error("HTTP " + r.status);
         return r.json();
       })
-      .then(function (data) {
-        if (!Array.isArray(data) || !data.length) throw new Error("数据为空");
-        render(data);
+      .then(function (payload) {
+        var sites = payload && payload.sites ? payload.sites : payload;
+        if (!Array.isArray(sites) || !sites.length) throw new Error("数据为空");
+        render(sites, payload && payload.generatedAt);
       })
       .catch(function (err) {
         document.getElementById("app").innerHTML =
