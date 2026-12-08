@@ -1,0 +1,62 @@
+name: Custom Status Page
+
+on:
+  schedule:
+    # Upptime 探测在整点 0/4/8/12/16/20，这里晚 30 分钟重建页面
+    - cron: "30 0,4,8,12,16,20 * * *"
+  workflow_run:
+    workflows:
+      - "Static Site CI"
+      - "Setup CI"
+      - "Uptime CI"
+    types:
+      - completed
+  push:
+    branches:
+      - master
+    paths:
+      - ".upptimerc.yml"
+      - "scripts/**"
+      - ".github/workflows/custom-page.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: custom-status-page
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout master (配置与 api 数据)
+        uses: actions/checkout@v4
+        with:
+          ref: master
+          path: src
+          fetch-depth: 1
+
+      - name: Checkout gh-pages (发布目录)
+        uses: actions/checkout@v4
+        with:
+          ref: gh-pages
+          path: out
+          fetch-depth: 1
+
+      - name: 生成本地状态页与聚合数据
+        run: python3 src/scripts/build_page.py src out
+
+      - name: 提交到 gh-pages
+        run: |
+          cd out
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          if git diff --cached --quiet; then
+            echo "没有变化，跳过提交"
+          else
+            git commit -m "chore: rebuild custom status page"
+            git push origin HEAD:gh-pages
+          fi
