@@ -17,7 +17,7 @@
 name: Uptime CI
 on:
   schedule:
-    - cron: "0 0,4,8,12,16,20 * * *"
+    - cron: "0 0,2,4,6,8,10,12,14,16,18,20,22 * * *"
   repository_dispatch:
     types: [uptime]
   workflow_dispatch:
