@@ -46,8 +46,8 @@ jobs:
           path: out
           fetch-depth: 1
 
-      # Uptime 只在状态变化时写 history，history 里的 lastUpdated 不能当“最后探测时间”用。
-      # 这里取 Uptime CI 最近一次跑完的真实时间，作为页面的“最后更新”。
+      # Uptime 只在状态变化时才写 history，所以 history 里的 lastUpdated = 状态最后变化时间，
+      # 不能当“最后探测时间”。这里取 Uptime CI 最近一次跑完的真实时间。
       - name: 取得最近一次探测完成时间
         env:
           GH_TOKEN: ${{ github.token }}
@@ -55,7 +55,6 @@ jobs:
           RUN_WORKFLOW: ${{ github.event.workflow_run.name }}
           RUN_TIME: ${{ github.event.workflow_run.updated_at }}
         run: |
-          set -e
           probe=""
           if [ "$EVENT_NAME" = "workflow_run" ] && [ "$RUN_WORKFLOW" = "Uptime CI" ] && [ -n "$RUN_TIME" ]; then
             probe="$RUN_TIME"
@@ -64,8 +63,8 @@ jobs:
           if [ -z "$probe" ]; then
             resp=$(curl -sS -H "Authorization: Bearer $GH_TOKEN" \
               -H "Accept: application/vnd.github+json" \
-              "https://api.github.com/repos/${GITHUB_REPOSITORY}/actions/workflows/uptime.yml/runs?per_page=1&status=completed")
-            probe=$(printf '%s' "$resp" | python3 -c "import json,sys;d=json.load(sys.stdin);r=(d.get('workflow_runs') or [{}])[0];print(r.get('updated_at') or '')")
+              "https://api.github.com/repos/${GITHUB_REPOSITORY}/actions/workflows/uptime.yml/runs?per_page=1&status=completed") || resp=""
+            probe=$(printf '%s' "$resp" | python3 -c "import json,sys\ntry:\n d=json.load(sys.stdin); r=(d.get('workflow_runs') or [{}])[0]; print(r.get('updated_at') or '')\nexcept Exception: print('')")
             echo "来自 API 查询: $probe"
           fi
           if [ -n "$probe" ]; then
@@ -73,7 +72,18 @@ jobs:
           fi
 
       - name: 生成本地状态页与聚合数据
-        run: python3 src/scripts/build_page.py src out
+        run: |
+          python3 src/scripts/build_page.py src out
+          if [ -n "$LAST_PROBE" ]; then
+            python3 - <<'PY'
+          import json, os
+          p = "out/api-data.json"
+          d = json.load(open(p, encoding="utf-8"))
+          d["lastProbe"] = os.environ["LAST_PROBE"]
+          json.dump(d, open(p, "w", encoding="utf-8"), ensure_ascii=False, separators=(",", ":"))
+          print("lastProbe 己更新为", d["lastProbe"])
+          PY
+          fi
 
       - name: 提交到 gh-pages
         run: |
