@@ -314,7 +314,7 @@ HTML_TEMPLATE = """<!DOCTYPE html>
       lu.textContent = txt + "（北京时间）";
       var hours = (Date.now() - Date.parse(lastProbe)) / 3600000;
       if (hours >= 4) {
-        tip.textContent = hours >= 12
+        tip.textContent = hours >= 24
           ? "数据已 " + Math.floor(hours / 24) + " 天未更新"
           : "数据已 " + Math.floor(hours) + " 小时未更新";
         tip.className = "stale on" + (hours >= 12 ? " bad" : "");
