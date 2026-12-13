@@ -97,7 +97,7 @@
 
     var html = "";
     html += '<header class="hd"><h1>追剧监控 <span>网站可用性状态</span></h1>' +
-      '<p>每 4 小时自动探测一次，站点掉线自动标记。</p>' +
+      '<p>每 2 小时自动探测一次，站点掉线自动标记。</p>' +
       '<p class="upd">最后更新 <b id="lastUpd">—</b>' +
       '<span class="stale" id="staleTip"></span></p></header>';
 
@@ -139,23 +139,23 @@
       bad.forEach(function (s) { html += card(s); });
     }
 
-    html += '<footer class="ft">数据由 Uptime 每 4 小时自动探测 · 页面构建于 <span id="builtAt"></span></footer>';
+    html += '<footer class="ft">数据由 Uptime 每 2 小时自动探测 · 页面构建于 <span id="builtAt"></span></footer>';
 
     document.getElementById("app").innerHTML = html;
     if (builtAt) document.getElementById("builtAt").textContent = builtAt;
 
-    // 最后更新 = 最近一次真实探测时间；数据超过 8 小时没动就明确提示
+    // 最后更新 = 最近一次真实探测时间；2 小时一轮，超过 4 小时没新数据就算异常
     var lu = document.getElementById("lastUpd");
     var tip = document.getElementById("staleTip");
     var txt = beijing(lastProbe);
     if (txt) {
       lu.textContent = txt + "（北京时间）";
       var hours = (Date.now() - Date.parse(lastProbe)) / 3600000;
-      if (hours >= 8) {
-        tip.textContent = hours >= 24
+      if (hours >= 4) {
+        tip.textContent = hours >= 12
           ? "数据已 " + Math.floor(hours / 24) + " 天未更新"
           : "数据已 " + Math.floor(hours) + " 小时未更新";
-        tip.className = "stale on" + (hours >= 24 ? " bad" : "");
+        tip.className = "stale on" + (hours >= 12 ? " bad" : "");
       }
     } else {
       lu.textContent = "暂无探测数据";
