@@ -2,7 +2,7 @@ owner: gujixiaojie
 repo: link-status
 
 workflowSchedule:
-  uptime: "0 0,4,8,12,16,20 * * *"
+  uptime: "0 0,2,4,6,8,10,12,14,16,18,20,22 * * *"
 
 sites:
   - name: 饭搭子影视
