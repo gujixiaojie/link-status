@@ -146,6 +146,14 @@ def build_data(repo_root):
         status = info["status"] if info else None
         if status is None:
             status = read_status(os.path.join(repo_root, "history", f"{slot}.yml"))
+        rt_day = read_shield(api_dir, slot, "response-time-day.json")
+        rt_overall = read_shield(api_dir, slot, "response-time.json")
+        # 站点完全不可达时 Uptime 写的是 0 ms，那是“没有响应”而不是“很快”，
+        # 必须归一成空值，否则页面会把它当最快站点排到最前。
+        if rt_day is not None and rt_day <= 0:
+            rt_day = None
+        if rt_overall is not None and rt_overall <= 0:
+            rt_overall = None
         rows.append(
             {
                 "name": display,
@@ -153,8 +161,8 @@ def build_data(repo_root):
                 "status": status,
                 "uptime_day": read_shield(api_dir, slot, "uptime-day.json"),
                 "uptime_overall": read_shield(api_dir, slot, "uptime.json"),
-                "rt_day": read_shield(api_dir, slot, "response-time-day.json"),
-                "rt_overall": read_shield(api_dir, slot, "response-time.json"),
+                "rt_day": rt_day,
+                "rt_overall": rt_overall,
             }
         )
     return rows
@@ -201,7 +209,7 @@ HTML_TEMPLATE = """<!DOCTYPE html>
   }
 
   function fmtRt(v) {
-    if (v === null || v === undefined) return "待初始化";
+    if (v === null || v === undefined) return "—";
     return Math.round(Number(v)) + " ms";
   }
 
@@ -363,7 +371,33 @@ HTML_TEMPLATE = """<!DOCTYPE html>
     } catch (e) {}
   }
 
+  // 页面内可能内嵌了一份数据快照（国内发布版），优先用它立刻出图，
+  // 再向后端静默刷新；拿不到后端数据也不影响阅读。
+  function useEmbedded() {
+    var el = document.getElementById("embedded-data");
+    if (!el) return null;
+    try {
+      var d = JSON.parse(el.textContent);
+      if (d && d.sites && d.sites.length) return d;
+    } catch (e) {}
+    return null;
+  }
+
   function load() {
+    var emb = useEmbedded();
+    if (emb) {
+      render(emb.sites, emb.generatedAt, emb.lastProbe);
+      fetch(DATA_URL + "?t=" + Date.now(), { cache: "no-store" })
+        .then(function (r) { return r.ok ? r.json() : null; })
+        .then(function (payload) {
+          var sites = payload && payload.sites ? payload.sites : payload;
+          if (!Array.isArray(sites) || !sites.length) return;
+          if (payload.generatedAt && payload.generatedAt === emb.generatedAt) return;
+          render(sites, payload.generatedAt, payload.lastProbe);
+        })
+        .catch(function () {});
+      return;
+    }
     fetch(DATA_URL + "?t=" + Date.now(), { cache: "no-store" })
       .then(function (r) {
         if (!r.ok) throw new Error("HTTP " + r.status);
