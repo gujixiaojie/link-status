@@ -104,6 +104,29 @@ def read_shield(api_dir, site, filename):
         return None
 
 
+def latest_probe(repo_root):
+    """扫描 history/*.yml 的 lastUpdated，取全部站点里最新的一次探测时间（UTC ISO）。
+    这是“数据真正有多新”的唯一可信来源，页面据此显示最后更新并判断是否过期。"""
+    hdir = os.path.join(repo_root, "history")
+    if not os.path.isdir(hdir):
+        return None
+    newest = None
+    for fn in os.listdir(hdir):
+        if not fn.endswith(".yml"):
+            continue
+        try:
+            txt = open(os.path.join(hdir, fn), encoding="utf-8").read()
+        except Exception:
+            continue
+        m = re.search(r"^lastUpdated:\s*(\S+)", txt, re.M)
+        if not m:
+            continue
+        val = m.group(1).strip().strip('"')
+        if newest is None or val > newest:
+            newest = val
+    return newest
+
+
 def build_data(repo_root):
     api_dir = os.path.join(repo_root, "api")
     yml = open(os.path.join(repo_root, ".upptimerc.yml"), encoding="utf-8").read()
@@ -182,6 +205,17 @@ HTML_TEMPLATE = """<!DOCTYPE html>
     return Math.round(Number(v)) + " ms";
   }
 
+  // 把 UTC ISO 时间转成北京时间的 "YYYY-MM-DD HH:MM"
+  function beijing(iso) {
+    if (!iso) return "";
+    var t = Date.parse(iso);
+    if (isNaN(t)) return "";
+    var d = new Date(t + 8 * 3600 * 1000);
+    function p(n) { return (n < 10 ? "0" : "") + n; }
+    return d.getUTCFullYear() + "-" + p(d.getUTCMonth() + 1) + "-" + p(d.getUTCDate()) +
+      " " + p(d.getUTCHours()) + ":" + p(d.getUTCMinutes());
+  }
+
   function card(s) {
     var hasData = s.uptime_day !== null && s.uptime_day !== undefined;
     var unknown = !hasData;
@@ -206,7 +240,7 @@ HTML_TEMPLATE = """<!DOCTYPE html>
       '</div>';
   }
 
-  function render(data, builtAt) {
+  function render(data, builtAt, lastProbe) {
     DATA = data;
     var ok = [], bad = [], unk = [];
     data.forEach(function (s) {
@@ -225,7 +259,9 @@ HTML_TEMPLATE = """<!DOCTYPE html>
 
     var html = "";
     html += '<header class="hd"><h1>追剧监控 <span>网站可用性状态</span></h1>' +
-      '<p>每 4 小时自动探测一次，站点掉线自动标记。</p></header>';
+      '<p>每 4 小时自动探测一次，站点掉线自动标记。</p>' +
+      '<p class="upd">最后更新 <b id="lastUpd">—</b>' +
+      '<span class="stale" id="staleTip"></span></p></header>';
 
     html += '<div class="bar">' +
       '<input id="q" type="search" placeholder="搜索站点名称…" autocomplete="off">' +
@@ -265,10 +301,27 @@ HTML_TEMPLATE = """<!DOCTYPE html>
       bad.forEach(function (s) { html += card(s); });
     }
 
-    html += '<footer class="ft">数据由 Upptime 自动探测生成 · 最近构建 <span id="builtAt"></span></footer>';
+    html += '<footer class="ft">数据由 Uptime 每 4 小时自动探测 · 页面构建于 <span id="builtAt"></span></footer>';
 
     document.getElementById("app").innerHTML = html;
     if (builtAt) document.getElementById("builtAt").textContent = builtAt;
+
+    // 最后更新 = 最近一次真实探测时间；数据超过 8 小时没动就明确提示
+    var lu = document.getElementById("lastUpd");
+    var tip = document.getElementById("staleTip");
+    var txt = beijing(lastProbe);
+    if (txt) {
+      lu.textContent = txt + "（北京时间）";
+      var hours = (Date.now() - Date.parse(lastProbe)) / 3600000;
+      if (hours >= 8) {
+        tip.textContent = hours >= 24
+          ? "数据已 " + Math.floor(hours / 24) + " 天未更新"
+          : "数据已 " + Math.floor(hours) + " 小时未更新";
+        tip.className = "stale on" + (hours >= 24 ? " bad" : "");
+      }
+    } else {
+      lu.textContent = "暂无探测数据";
+    }
 
     var q = document.getElementById("q");
     var faultOnly = document.getElementById("faultOnly");
@@ -319,7 +372,7 @@ HTML_TEMPLATE = """<!DOCTYPE html>
       .then(function (payload) {
         var sites = payload && payload.sites ? payload.sites : payload;
         if (!Array.isArray(sites) || !sites.length) throw new Error("数据为空");
-        render(sites, payload && payload.generatedAt);
+        render(sites, payload && payload.generatedAt, payload && payload.lastProbe);
       })
       .catch(function (err) {
         document.getElementById("app").innerHTML =
@@ -401,6 +454,14 @@ body.dark{background:#1a202c;color:#e2e8f0}
 body.dark .hd h1 span{color:#a0aec0}
 .hd p{margin:0;font-size:13px;color:#718096}
 body.dark .hd p{color:#a0aec0}
+.hd .upd{margin-top:6px;font-size:12.5px;color:#718096}
+.hd .upd b{color:#2d3748;font-weight:700}
+body.dark .hd .upd b{color:#e2e8f0}
+.stale{display:none;margin-left:6px;padding:1px 8px;border-radius:999px;font-size:11.5px;
+  background:#fffff0;color:#b7791f;border:1px solid #f6e05e}
+.stale.on{display:inline-block}
+.stale.bad{background:#fff5f5;color:#c53030;border-color:#feb2b2}
+body.dark .stale{background:#2d3748;color:#f6e05e;border-color:#4a5568}
 .bar{position:sticky;top:0;z-index:10;display:flex;gap:8px;align-items:center;flex-wrap:wrap;background:#fff;padding:10px;border-radius:12px;box-shadow:0 2px 10px rgba(0,0,0,.06);margin:16px 0}
 body.dark .bar{background:#2d3748;box-shadow:none}
 .bar input[type=search]{flex:1;min-width:130px;padding:9px 12px;border:1px solid #e2e8f0;border-radius:9px;font-size:14px;outline:none;background:#fff;color:#1a202c}
@@ -468,7 +529,7 @@ def main():
 
     with open(os.path.join(out_dir, "api-data.json"), "w", encoding="utf-8") as f:
         json.dump(
-            {"generatedAt": gen_at, "sites": rows},
+            {"generatedAt": gen_at, "lastProbe": latest_probe(repo_root), "sites": rows},
             f,
             ensure_ascii=False,
             separators=(",", ":"),
