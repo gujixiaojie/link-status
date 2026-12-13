@@ -2,7 +2,7 @@ name: Custom Status Page
 
 on:
   schedule:
-    # Upptime 探测在整点 0/4/8/12/16/20，这里晚 30 分钟重建页面
+    # Uptime 探测在整点 0/4/8/12/16/20，这里晚 30 分钟重建页面
     - cron: "30 0,4,8,12,16,20 * * *"
   workflow_run:
     workflows:
@@ -22,6 +22,7 @@ on:
 
 permissions:
   contents: write
+  actions: read
 
 concurrency:
   group: custom-status-page
@@ -44,6 +45,32 @@ jobs:
           ref: gh-pages
           path: out
           fetch-depth: 1
+
+      # Uptime 只在状态变化时写 history，history 里的 lastUpdated 不能当“最后探测时间”用。
+      # 这里取 Uptime CI 最近一次跑完的真实时间，作为页面的“最后更新”。
+      - name: 取得最近一次探测完成时间
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT_NAME: ${{ github.event_name }}
+          RUN_WORKFLOW: ${{ github.event.workflow_run.name }}
+          RUN_TIME: ${{ github.event.workflow_run.updated_at }}
+        run: |
+          set -e
+          probe=""
+          if [ "$EVENT_NAME" = "workflow_run" ] && [ "$RUN_WORKFLOW" = "Uptime CI" ] && [ -n "$RUN_TIME" ]; then
+            probe="$RUN_TIME"
+            echo "来自本次 workflow_run: $probe"
+          fi
+          if [ -z "$probe" ]; then
+            resp=$(curl -sS -H "Authorization: Bearer $GH_TOKEN" \
+              -H "Accept: application/vnd.github+json" \
+              "https://api.github.com/repos/${GITHUB_REPOSITORY}/actions/workflows/uptime.yml/runs?per_page=1&status=completed")
+            probe=$(printf '%s' "$resp" | python3 -c "import json,sys;d=json.load(sys.stdin);r=(d.get('workflow_runs') or [{}])[0];print(r.get('updated_at') or '')")
+            echo "来自 API 查询: $probe"
+          fi
+          if [ -n "$probe" ]; then
+            echo "LAST_PROBE=$probe" >> "$GITHUB_ENV"
+          fi
 
       - name: 生成本地状态页与聚合数据
         run: python3 src/scripts/build_page.py src out
