@@ -1,6 +1,10 @@
 owner: gujixiaojie
 repo: link-status
 
+workflows:
+  schedule:
+    uptime: "0 0,4,8,12,16,20 * * *"
+
 sites:
   - name: 饭搭子影视
     url: https://fdzys.com
