@@ -3,7 +3,7 @@ name: Custom Status Page
 on:
   schedule:
     # Uptime 探测在整点 0/4/8/12/16/20，这里晚 30 分钟重建页面
-    - cron: "30 0,4,8,12,16,20 * * *"
+    - cron: "30 0,2,4,6,8,10,12,14,16,18,20,22 * * *"
   workflow_run:
     workflows:
       - "Static Site CI"
